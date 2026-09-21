@@ -4,7 +4,6 @@ import { useEffect, useState, useCallback } from "react";
 import { toast } from "sonner";
 import { api, ApiError, Folder, Link } from "@/lib/api";
 import { Button } from "@/components/ui/button";
-import { Badge } from "@/components/ui/badge";
 import { Skeleton } from "@/components/ui/skeleton";
 import {
   DropdownMenu,
@@ -21,16 +20,17 @@ import {
   Folder as FolderIcon,
   FolderOpen,
   FolderPlus,
-  Link2,
   Plus,
   MoreHorizontal,
   Pencil,
   Trash2,
-  ExternalLink,
+  ArrowUpRight,
+  Copy,
   Inbox,
   MousePointerClick,
   ChevronLeft,
   Lock,
+  LockOpen,
 } from "lucide-react";
 
 export default function Home() {
@@ -180,36 +180,43 @@ export default function Home() {
     toast.success("Link deleted");
   };
 
-  const hostOf = (url: string) => {
+  const copyLink = async (link: Link) => {
     try {
-      return new URL(url).hostname.replace(/^www\./, "");
+      await navigator.clipboard.writeText(link.url);
+      toast.success("Link copied");
     } catch {
-      return url;
+      toast.error("Couldn't copy to clipboard");
     }
   };
 
+  const totalLinks = folders.reduce((n, f) => n + f.linkCount, 0);
+
   return (
-    <div className="min-h-screen bg-background">
+    <div className="app-canvas relative flex h-dvh flex-col overflow-hidden text-foreground">
       {/* Header */}
-      <header className="sticky top-0 z-20 border-b bg-background/80 backdrop-blur">
-        <div className="mx-auto flex max-w-6xl items-center justify-between px-4 py-3.5 sm:px-6">
-          <div className="flex items-center gap-2.5">
-            <div className="flex size-9 items-center justify-center rounded-xl bg-primary text-primary-foreground shadow-sm">
+      <header className="relative z-10 shrink-0 border-b border-border/70 bg-background/70 backdrop-blur-xl">
+        <div className="mx-auto flex max-w-6xl items-center justify-between gap-3 px-4 py-3.5 sm:px-6">
+          <div className="flex min-w-0 items-center gap-3">
+            <div className="flex size-10 shrink-0 items-center justify-center rounded-2xl bg-gradient-to-br from-primary to-[color-mix(in_oklch,var(--primary),black_18%)] text-primary-foreground shadow-[0_6px_16px_-6px_color-mix(in_oklch,var(--primary),transparent_35%)] ring-1 ring-black/5">
               <FolderOpen className="size-5" />
             </div>
-            <div>
-              <h1 className="text-base font-semibold leading-none tracking-tight">
+            <div className="min-w-0">
+              <h1 className="font-display text-lg font-semibold leading-none tracking-tight">
                 Folders &amp; Links
               </h1>
-              <p className="mt-1 text-xs text-muted-foreground">
-                Organize your links, neatly.
+              <p className="mt-1.5 truncate text-xs text-muted-foreground">
+                {loadingFolders
+                  ? "Loading your collection…"
+                  : `${folders.length} ${folders.length === 1 ? "folder" : "folders"} · ${totalLinks} ${
+                      totalLinks === 1 ? "link" : "links"
+                    }`}
               </p>
             </div>
           </div>
           <Button
-            size="sm"
+            size="lg"
             onClick={() => setFolderDialog({ open: true })}
-            className="gap-1.5"
+            className="shrink-0 gap-1.5 rounded-xl"
           >
             <FolderPlus className="size-4" />
             <span className="hidden sm:inline">New folder</span>
@@ -217,29 +224,31 @@ export default function Home() {
         </div>
       </header>
 
-      <main className="mx-auto grid max-w-6xl gap-5 px-4 py-6 sm:px-6 md:grid-cols-[300px_1fr]">
+      <main className="relative z-10 mx-auto grid min-h-0 w-full max-w-6xl flex-1 gap-4 px-4 py-4 sm:gap-5 sm:px-6 sm:py-5 md:grid-cols-[288px_1fr]">
         {/* Folders sidebar */}
         <aside
-          className={`rounded-2xl border bg-card shadow-sm md:block ${
-            mobileShowLinks ? "hidden" : "block"
+          className={`min-h-0 flex-col overflow-hidden rounded-2xl border border-border/70 bg-card/80 shadow-[0_1px_2px_rgba(16,40,44,0.04),0_12px_32px_-20px_rgba(16,40,44,0.35)] backdrop-blur-sm md:flex ${
+            mobileShowLinks ? "hidden" : "flex"
           }`}
         >
-          <div className="flex items-center justify-between border-b px-4 py-3">
-            <h2 className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">
+          <div className="flex shrink-0 items-center justify-between border-b border-border/70 px-4 py-3">
+            <h2 className="text-[11px] font-semibold uppercase tracking-[0.14em] text-muted-foreground">
               Folders
             </h2>
-            <span className="text-xs text-muted-foreground">{folders.length}</span>
+            <span className="rounded-full bg-muted px-2 py-0.5 text-[11px] font-medium tabular-nums text-muted-foreground">
+              {folders.length}
+            </span>
           </div>
 
-          <div className="p-2">
+          <div className="scroll-y min-h-0 flex-1 p-2">
             {loadingFolders ? (
               <div className="space-y-1.5 p-1">
-                {Array.from({ length: 4 }).map((_, i) => (
-                  <Skeleton key={i} className="h-10 w-full rounded-lg" />
+                {Array.from({ length: 6 }).map((_, i) => (
+                  <Skeleton key={i} className="h-10 w-full rounded-xl" />
                 ))}
               </div>
             ) : folders.length === 0 ? (
-              <div className="flex flex-col items-center gap-3 px-4 py-10 text-center">
+              <div className="flex flex-col items-center gap-3 px-4 py-12 text-center">
                 <div className="flex size-11 items-center justify-center rounded-full bg-muted">
                   <FolderPlus className="size-5 text-muted-foreground" />
                 </div>
@@ -256,74 +265,69 @@ export default function Home() {
               <ul className="space-y-0.5">
                 {folders.map((folder) => {
                   const active = selectedId === folder.id;
+                  const isUnlocked = Boolean(unlocked[folder.id]);
                   return (
                     <li key={folder.id}>
                       <div
-                        className={`group flex items-center gap-1 rounded-lg pr-1 transition-colors ${
-                          active ? "bg-accent" : "hover:bg-accent/60"
+                        className={`group relative flex items-center gap-1 rounded-xl pr-1 transition-colors ${
+                          active
+                            ? "bg-accent/80 ring-1 ring-primary/15"
+                            : "hover:bg-accent/45"
                         }`}
                       >
+                        {/* Accent rail marks the open folder at a glance. */}
+                        <span
+                          aria-hidden
+                          className={`absolute left-0 top-1/2 h-5 w-[3px] -translate-y-1/2 rounded-r-full bg-primary transition-opacity ${
+                            active ? "opacity-100" : "opacity-0"
+                          }`}
+                        />
                         <button
                           onClick={() => openFolder(folder)}
-                          className="flex min-w-0 flex-1 cursor-pointer items-center gap-2.5 rounded-lg px-2.5 py-2 text-left"
+                          className="flex min-w-0 flex-1 cursor-pointer items-center gap-2.5 rounded-xl px-2.5 py-2 text-left outline-none focus-visible:ring-2 focus-visible:ring-ring/50"
                         >
                           {active ? (
                             <FolderOpen className="size-4 shrink-0 text-primary" />
                           ) : (
-                            <FolderIcon className="size-4 shrink-0 text-muted-foreground" />
+                            <FolderIcon className="size-4 shrink-0 text-muted-foreground transition-colors group-hover:text-foreground/70" />
                           )}
                           <span
                             className={`truncate text-sm ${
-                              active ? "font-semibold text-foreground" : "text-foreground/90"
+                              active
+                                ? "font-semibold text-foreground"
+                                : "text-foreground/90"
                             }`}
                             title={folder.name}
                           >
                             {folder.name}
                           </span>
-                          {folder.isProtected && (
-                            <Lock
-                              className={`size-3 shrink-0 ${
-                                unlocked[folder.id] ? "text-primary" : "text-muted-foreground"
-                              }`}
-                              aria-label={unlocked[folder.id] ? "Unlocked" : "Password protected"}
-                            />
-                          )}
-                          <Badge
-                            variant="secondary"
-                            className="ml-auto shrink-0 rounded-full px-1.5 text-[11px] font-medium tabular-nums"
+                          {folder.isProtected &&
+                            (isUnlocked ? (
+                              <LockOpen
+                                className="size-3 shrink-0 text-primary"
+                                aria-label="Unlocked"
+                              />
+                            ) : (
+                              <Lock
+                                className="size-3 shrink-0 text-muted-foreground"
+                                aria-label="Password protected"
+                              />
+                            ))}
+                          <span
+                            className={`ml-auto shrink-0 text-[11px] font-medium tabular-nums ${
+                              active ? "text-primary" : "text-muted-foreground/70"
+                            }`}
                           >
                             {folder.linkCount}
-                          </Badge>
+                          </span>
                         </button>
 
-                        <DropdownMenu>
-                          <DropdownMenuTrigger asChild>
-                            <Button
-                              variant="ghost"
-                              size="icon"
-                              className="size-7 shrink-0 text-muted-foreground opacity-0 transition-opacity focus-visible:opacity-100 group-hover:opacity-100 data-[state=open]:opacity-100"
-                              aria-label={`Actions for ${folder.name}`}
-                            >
-                              <MoreHorizontal className="size-4" />
-                            </Button>
-                          </DropdownMenuTrigger>
-                          <DropdownMenuContent align="end" className="w-40">
-                            <DropdownMenuItem
-                              onClick={() => setFolderDialog({ open: true, editing: folder })}
-                            >
-                              <Pencil className="size-4" />
-                              Rename
-                            </DropdownMenuItem>
-                            <DropdownMenuSeparator />
-                            <DropdownMenuItem
-                              variant="destructive"
-                              onClick={() => setConfirm({ open: true, kind: "folder", folder })}
-                            >
-                              <Trash2 className="size-4" />
-                              Delete
-                            </DropdownMenuItem>
-                          </DropdownMenuContent>
-                        </DropdownMenu>
+                        <RowActions
+                          label={`Actions for ${folder.name}`}
+                          onEdit={() => setFolderDialog({ open: true, editing: folder })}
+                          editLabel="Rename"
+                          onDelete={() => setConfirm({ open: true, kind: "folder", folder })}
+                        />
                       </div>
                     </li>
                   );
@@ -335,11 +339,11 @@ export default function Home() {
 
         {/* Links panel */}
         <section
-          className={`rounded-2xl border bg-card shadow-sm md:block ${
-            mobileShowLinks ? "block" : "hidden"
+          className={`min-h-0 flex-col overflow-hidden rounded-2xl border border-border/70 bg-card/80 shadow-[0_1px_2px_rgba(16,40,44,0.04),0_12px_32px_-20px_rgba(16,40,44,0.35)] backdrop-blur-sm md:flex ${
+            mobileShowLinks ? "flex" : "hidden"
           }`}
         >
-          <div className="flex min-h-[60px] items-center justify-between gap-3 border-b px-4 py-3 sm:px-5">
+          <div className="flex min-h-[64px] shrink-0 items-center justify-between gap-3 border-b border-border/70 px-4 py-3 sm:px-5">
             <div className="flex min-w-0 items-center gap-2">
               <Button
                 variant="ghost"
@@ -352,114 +356,121 @@ export default function Home() {
               </Button>
               {selectedFolder ? (
                 <>
-                  <FolderOpen className="size-5 shrink-0 text-primary" />
+                  <div className="flex size-9 shrink-0 items-center justify-center rounded-xl bg-accent text-primary">
+                    <FolderOpen className="size-4.5" />
+                  </div>
                   <div className="min-w-0">
-                    <h2 className="truncate text-sm font-semibold leading-tight">
+                    <h2 className="truncate font-display text-base font-semibold leading-tight">
                       {selectedFolder.name}
                     </h2>
-                    <p className="text-xs text-muted-foreground">
+                    <p className="mt-0.5 flex items-center gap-1.5 text-xs text-muted-foreground">
                       {selectedFolder.linkCount}{" "}
                       {selectedFolder.linkCount === 1 ? "link" : "links"}
+                      {selectedFolder.isProtected && (
+                        <span className="inline-flex items-center gap-1 text-primary">
+                          <LockOpen className="size-3" />
+                          unlocked
+                        </span>
+                      )}
                     </p>
                   </div>
                 </>
               ) : (
-                <h2 className="text-sm font-medium text-muted-foreground">No folder selected</h2>
+                <h2 className="text-sm font-medium text-muted-foreground">
+                  No folder selected
+                </h2>
               )}
             </div>
             {selectedFolder && (
-              <Button
-                size="sm"
-                onClick={() => setLinkDialog({ open: true })}
-                className="shrink-0 gap-1.5"
-              >
-                <Plus className="size-4" />
-                <span className="hidden sm:inline">Add link</span>
-              </Button>
+              <div className="flex shrink-0 items-center gap-1">
+                <Button
+                  size="lg"
+                  onClick={() => setLinkDialog({ open: true })}
+                  className="gap-1.5 rounded-xl"
+                >
+                  <Plus className="size-4" />
+                  <span className="hidden sm:inline">Add link</span>
+                </Button>
+                <RowActions
+                  label={`Actions for ${selectedFolder.name}`}
+                  onEdit={() => setFolderDialog({ open: true, editing: selectedFolder })}
+                  editLabel="Rename folder"
+                  onDelete={() =>
+                    setConfirm({ open: true, kind: "folder", folder: selectedFolder })
+                  }
+                  deleteLabel="Delete folder"
+                  size="lg"
+                />
+              </div>
             )}
           </div>
 
-          {!selectedFolder ? (
-            <EmptyState
-              icon={<MousePointerClick className="size-6 text-muted-foreground" />}
-              title="Pick a folder"
-              description="Select a folder on the left to view and manage its links."
-            />
-          ) : loadingLinks ? (
-            <div className="space-y-2 p-4">
-              {Array.from({ length: 3 }).map((_, i) => (
-                <Skeleton key={i} className="h-16 w-full rounded-xl" />
-              ))}
-            </div>
-          ) : links.length === 0 ? (
-            <EmptyState
-              icon={<Inbox className="size-6 text-muted-foreground" />}
-              title="No links yet"
-              description="Add your first link to this folder."
-              action={
-                <Button size="sm" variant="outline" onClick={() => setLinkDialog({ open: true })}>
-                  <Plus className="size-4" />
-                  Add link
-                </Button>
-              }
-            />
-          ) : (
-            <ul className="divide-y">
-              {links.map((link) => (
-                <li
-                  key={link.id}
-                  className="group flex items-center gap-3 px-4 py-3 transition-colors hover:bg-accent/40"
-                >
-                  <a
-                    href={link.url}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className="flex min-w-0 flex-1 items-center gap-3"
+          <div className="scroll-y min-h-0 flex-1">
+            {!selectedFolder ? (
+              <EmptyState
+                icon={<MousePointerClick className="size-6 text-muted-foreground" />}
+                title="Pick a folder"
+                description="Select a folder on the left to view and manage its links."
+              />
+            ) : loadingLinks ? (
+              <div className="space-y-2 p-4">
+                {Array.from({ length: 4 }).map((_, i) => (
+                  <Skeleton key={i} className="h-16 w-full rounded-xl" />
+                ))}
+              </div>
+            ) : links.length === 0 ? (
+              <EmptyState
+                icon={<Inbox className="size-6 text-muted-foreground" />}
+                title="No links yet"
+                description="Add your first link to this folder."
+                action={
+                  <Button
+                    size="lg"
+                    variant="outline"
+                    className="rounded-xl"
+                    onClick={() => setLinkDialog({ open: true })}
                   >
-                    <div className="flex size-9 shrink-0 items-center justify-center rounded-lg border bg-muted/50 text-muted-foreground transition-colors group-hover:border-primary/30 group-hover:text-primary">
-                      <Link2 className="size-4" />
-                    </div>
-                    <div className="min-w-0">
-                      <p className="flex items-center gap-1.5 truncate text-sm font-medium text-foreground">
-                        {link.title}
-                        <ExternalLink className="size-3 shrink-0 text-muted-foreground opacity-0 transition-opacity group-hover:opacity-100" />
-                      </p>
-                      <p className="truncate text-xs text-muted-foreground">{hostOf(link.url)}</p>
-                    </div>
-                  </a>
+                    <Plus className="size-4" />
+                    Add link
+                  </Button>
+                }
+              />
+            ) : (
+              <ul className="divide-y divide-border/60">
+                {links.map((link) => (
+                  <li
+                    key={link.id}
+                    className="group relative flex items-center gap-3 px-3 py-2.5 transition-colors hover:bg-accent/35 sm:px-4 sm:py-3"
+                  >
+                    <a
+                      href={link.url}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="flex min-w-0 flex-1 items-center gap-3 rounded-lg outline-none focus-visible:ring-2 focus-visible:ring-ring/50"
+                    >
+                      <Monogram title={link.title} />
+                      <div className="min-w-0">
+                        <p className="flex items-center gap-1 truncate text-sm font-medium text-foreground">
+                          <span className="truncate">{link.title}</span>
+                          <ArrowUpRight className="size-3.5 shrink-0 -translate-x-1 text-muted-foreground opacity-0 transition-all group-hover:translate-x-0 group-hover:opacity-100" />
+                        </p>
+                        <p className="truncate font-mono text-[11px] text-muted-foreground">
+                          {hostOf(link.url)}
+                        </p>
+                      </div>
+                    </a>
 
-                  <DropdownMenu>
-                    <DropdownMenuTrigger asChild>
-                      <Button
-                        variant="ghost"
-                        size="icon"
-                        className="size-7 shrink-0 text-muted-foreground opacity-0 transition-opacity focus-visible:opacity-100 group-hover:opacity-100 data-[state=open]:opacity-100"
-                        aria-label={`Actions for ${link.title}`}
-                      >
-                        <MoreHorizontal className="size-4" />
-                      </Button>
-                    </DropdownMenuTrigger>
-                    <DropdownMenuContent align="end" className="w-40">
-                      <DropdownMenuItem
-                        onClick={() => setLinkDialog({ open: true, editing: link })}
-                      >
-                        <Pencil className="size-4" />
-                        Edit
-                      </DropdownMenuItem>
-                      <DropdownMenuSeparator />
-                      <DropdownMenuItem
-                        variant="destructive"
-                        onClick={() => setConfirm({ open: true, kind: "link", link })}
-                      >
-                        <Trash2 className="size-4" />
-                        Delete
-                      </DropdownMenuItem>
-                    </DropdownMenuContent>
-                  </DropdownMenu>
-                </li>
-              ))}
-            </ul>
-          )}
+                    <RowActions
+                      label={`Actions for ${link.title}`}
+                      onEdit={() => setLinkDialog({ open: true, editing: link })}
+                      onDelete={() => setConfirm({ open: true, kind: "link", link })}
+                      onCopy={() => copyLink(link)}
+                    />
+                  </li>
+                ))}
+              </ul>
+            )}
+          </div>
         </section>
       </main>
 
@@ -507,6 +518,90 @@ export default function Home() {
   );
 }
 
+function hostOf(url: string) {
+  try {
+    return new URL(url).hostname.replace(/^www\./, "");
+  } catch {
+    return url;
+  }
+}
+
+/**
+ * Edit / delete (and optionally copy) for a row. Deliberately always visible —
+ * hover-only affordances are invisible on touch and easy to miss on desktop.
+ */
+function RowActions({
+  label,
+  onEdit,
+  onDelete,
+  onCopy,
+  editLabel = "Edit",
+  deleteLabel = "Delete",
+  size = "sm",
+}: {
+  label: string;
+  onEdit: () => void;
+  onDelete: () => void;
+  onCopy?: () => void;
+  editLabel?: string;
+  deleteLabel?: string;
+  size?: "sm" | "lg";
+}) {
+  return (
+    <DropdownMenu>
+      <DropdownMenuTrigger asChild>
+        <Button
+          variant="ghost"
+          size={size === "lg" ? "icon" : "icon-sm"}
+          className="shrink-0 rounded-lg text-muted-foreground/70 hover:text-foreground data-[state=open]:bg-muted data-[state=open]:text-foreground"
+          aria-label={label}
+        >
+          <MoreHorizontal className="size-4" />
+        </Button>
+      </DropdownMenuTrigger>
+      <DropdownMenuContent align="end" className="w-44">
+        <DropdownMenuItem onClick={onEdit}>
+          <Pencil className="size-4" />
+          {editLabel}
+        </DropdownMenuItem>
+        {onCopy && (
+          <DropdownMenuItem onClick={onCopy}>
+            <Copy className="size-4" />
+            Copy URL
+          </DropdownMenuItem>
+        )}
+        <DropdownMenuSeparator />
+        <DropdownMenuItem variant="destructive" onClick={onDelete}>
+          <Trash2 className="size-4" />
+          {deleteLabel}
+        </DropdownMenuItem>
+      </DropdownMenuContent>
+    </DropdownMenu>
+  );
+}
+
+/**
+ * Letter tile keyed off the link title, not the host — a folder of 20 Instagram
+ * saves would otherwise be 20 identical blue circles.
+ */
+function Monogram({ title }: { title: string }) {
+  const letter = (title.match(/[\p{L}\p{N}]/u)?.[0] ?? "?").toUpperCase();
+  let hash = 0;
+  for (let i = 0; i < title.length; i++) hash = (hash * 31 + title.charCodeAt(i)) % 360;
+  return (
+    <span
+      aria-hidden
+      className="flex size-9 shrink-0 items-center justify-center rounded-xl text-sm font-semibold ring-1 ring-black/5 transition-transform group-hover:scale-[1.04]"
+      style={{
+        backgroundColor: `oklch(0.93 0.05 ${hash})`,
+        color: `oklch(0.42 0.1 ${hash})`,
+      }}
+    >
+      {letter}
+    </span>
+  );
+}
+
 function EmptyState({
   icon,
   title,
@@ -519,10 +614,12 @@ function EmptyState({
   action?: React.ReactNode;
 }) {
   return (
-    <div className="flex flex-col items-center justify-center gap-3 px-6 py-20 text-center">
-      <div className="flex size-12 items-center justify-center rounded-full bg-muted">{icon}</div>
+    <div className="flex h-full flex-col items-center justify-center gap-3 px-6 py-16 text-center">
+      <div className="flex size-12 items-center justify-center rounded-full bg-muted">
+        {icon}
+      </div>
       <div className="space-y-1">
-        <p className="text-sm font-medium text-foreground">{title}</p>
+        <p className="font-display text-base font-semibold text-foreground">{title}</p>
         <p className="mx-auto max-w-xs text-sm text-muted-foreground">{description}</p>
       </div>
       {action}

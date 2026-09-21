@@ -9,7 +9,8 @@
   --color-foreground: var(--foreground);
   --font-sans: var(--font-sans);
   --font-mono: var(--font-geist-mono);
-  --font-heading: var(--font-sans);
+  --font-display: var(--font-display);
+  --font-heading: var(--font-display);
   --color-sidebar-ring: var(--sidebar-ring);
   --color-sidebar-border: var(--sidebar-border);
   --color-sidebar-accent-foreground: var(--sidebar-accent-foreground);
@@ -135,4 +136,63 @@
   html {
     @apply font-sans;
   }
+}
+
+/* ---------------------------------------------------------------
+   App shell: paper-warm canvas, quiet scrollbars, entrance motion
+   --------------------------------------------------------------- */
+
+/* Ivory canvas washed with a teal dawn and a warm corner, plus a faint
+   paper grain so large empty areas don't read as flat white. */
+.app-canvas {
+  background-color: var(--background);
+  background-image:
+    radial-gradient(
+      70rem 38rem at 6% -12%,
+      color-mix(in oklch, var(--primary) 15%, transparent),
+      transparent 68%
+    ),
+    radial-gradient(
+      52rem 30rem at 104% -6%,
+      color-mix(in oklch, var(--cta) 11%, transparent),
+      transparent 62%
+    );
+}
+
+.app-canvas::before {
+  content: "";
+  position: fixed;
+  inset: 0;
+  z-index: 0;
+  pointer-events: none;
+  opacity: 0.4;
+  mix-blend-mode: multiply;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.85' numOctaves='3' stitchTiles='stitch'/%3E%3CfeColorMatrix type='saturate' values='0'/%3E%3C/filter%3E%3Crect width='160' height='160' filter='url(%23n)' opacity='0.22'/%3E%3C/svg%3E");
+}
+
+/* Scroll containers: always scrollable, never a chunky default scrollbar. */
+.scroll-y {
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
+  scrollbar-color: color-mix(in oklch, var(--foreground) 20%, transparent) transparent;
+}
+
+.scroll-y::-webkit-scrollbar {
+  width: 10px;
+}
+
+.scroll-y::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+.scroll-y::-webkit-scrollbar-thumb {
+  border: 3px solid transparent;
+  border-radius: 999px;
+  background-clip: padding-box;
+  background-color: color-mix(in oklch, var(--foreground) 16%, transparent);
+}
+
+.scroll-y:hover::-webkit-scrollbar-thumb {
+  background-color: color-mix(in oklch, var(--foreground) 26%, transparent);
 }
