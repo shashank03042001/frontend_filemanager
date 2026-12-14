@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
-import { supabase, LinkRow } from "@/lib/supabase";
+import { sql, LinkRow, iso } from "@/lib/db";
 import { checkFolderAccess, FOLDER_PASSWORD_HEADER } from "@/lib/folder-access";
 
 export const dynamic = "force-dynamic";
@@ -9,8 +9,8 @@ const mapLink = (l: LinkRow) => ({
   folderId: l.folder_id,
   title: l.title,
   url: l.url,
-  createdAt: l.created_at,
-  updatedAt: l.updated_at,
+  createdAt: iso(l.created_at),
+  updatedAt: iso(l.updated_at),
 });
 
 const passwordOf = (req: NextRequest) => req.headers.get(FOLDER_PASSWORD_HEADER);
@@ -24,14 +24,18 @@ export async function GET(
   const access = await checkFolderAccess(id, passwordOf(req));
   if (!access.ok) return access.response;
 
-  const { data, error } = await supabase
-    .from("links")
-    .select("id, folder_id, title, url, created_at, updated_at")
-    .eq("folder_id", id)
-    .order("created_at", { ascending: false });
+  try {
+    const rows = (await sql`
+      select id, folder_id, title, url, created_at, updated_at
+        from links
+       where folder_id = ${id}
+       order by created_at desc
+    `) as LinkRow[];
 
-  if (error) return NextResponse.json({ error: error.message }, { status: 500 });
-  return NextResponse.json((data as LinkRow[]).map(mapLink));
+    return NextResponse.json(rows.map(mapLink));
+  } catch (e) {
+    return NextResponse.json({ error: (e as Error).message }, { status: 500 });
+  }
 }
 
 // POST /api/folders/:id/links — add link (gated if folder is protected)
@@ -49,12 +53,15 @@ export async function POST(
   if (!title) return NextResponse.json({ error: "Title is required" }, { status: 400 });
   if (!url) return NextResponse.json({ error: "URL is required" }, { status: 400 });
 
-  const { data, error } = await supabase
-    .from("links")
-    .insert({ folder_id: id, title, url })
-    .select("id, folder_id, title, url, created_at, updated_at")
-    .single();
+  try {
+    const rows = (await sql`
+      insert into links (folder_id, title, url)
+      values (${id}, ${title}, ${url})
+      returning id, folder_id, title, url, created_at, updated_at
+    `) as LinkRow[];
 
-  if (error) return NextResponse.json({ error: error.message }, { status: 500 });
-  return NextResponse.json(mapLink(data as LinkRow), { status: 201 });
+    return NextResponse.json(mapLink(rows[0]), { status: 201 });
+  } catch (e) {
+    return NextResponse.json({ error: (e as Error).message }, { status: 500 });
+  }
 }

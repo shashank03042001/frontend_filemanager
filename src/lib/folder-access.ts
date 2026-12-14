@@ -1,12 +1,17 @@
 import { NextResponse } from "next/server";
 import bcrypt from "bcryptjs";
-import { supabase } from "./supabase";
+import { sql, isUuid } from "./db";
 
 export const FOLDER_PASSWORD_HEADER = "x-folder-password";
 
 type AccessResult =
   | { ok: true; passwordHash: string | null }
   | { ok: false; response: NextResponse };
+
+const notFound = (): AccessResult => ({
+  ok: false,
+  response: NextResponse.json({ error: "Folder not found" }, { status: 404 }),
+});
 
 /**
  * Checks whether a request may access a folder.
@@ -19,20 +24,16 @@ export async function checkFolderAccess(
   folderId: string,
   password: string | null
 ): Promise<AccessResult> {
-  const { data, error } = await supabase
-    .from("folders")
-    .select("password_hash")
-    .eq("id", folderId)
-    .single();
+  if (!isUuid(folderId)) return notFound();
 
-  if (error || !data) {
-    return {
-      ok: false,
-      response: NextResponse.json({ error: "Folder not found" }, { status: 404 }),
-    };
-  }
+  const rows = (await sql`
+    select password_hash from folders where id = ${folderId}
+  `) as { password_hash: string | null }[];
 
-  const hash = data.password_hash as string | null;
+  const row = rows[0];
+  if (!row) return notFound();
+
+  const hash = row.password_hash;
   if (!hash) return { ok: true, passwordHash: null };
 
   const valid = !!password && (await bcrypt.compare(password, hash));

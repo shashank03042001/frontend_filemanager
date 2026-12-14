@@ -1,29 +1,40 @@
 import { NextRequest, NextResponse } from "next/server";
-import { supabase, FolderRow } from "@/lib/supabase";
+import { sql, FolderRow, iso } from "@/lib/db";
 import { hashPassword } from "@/lib/folder-access";
 
 export const dynamic = "force-dynamic";
 
-type FolderWithCount = FolderRow & { links: { count: number }[] };
+type FolderWithCount = FolderRow & { link_count: number };
 
 const mapFolder = (f: FolderWithCount) => ({
   id: f.id,
   name: f.name,
   isProtected: !!f.password_hash,
-  linkCount: f.links?.[0]?.count ?? 0,
-  createdAt: f.created_at,
-  updatedAt: f.updated_at,
+  linkCount: Number(f.link_count ?? 0),
+  createdAt: iso(f.created_at),
+  updatedAt: iso(f.updated_at),
 });
 
 // GET /api/folders — list folders with link counts
 export async function GET() {
-  const { data, error } = await supabase
-    .from("folders")
-    .select("id, name, password_hash, created_at, updated_at, links(count)")
-    .order("created_at", { ascending: false });
+  try {
+    const rows = (await sql`
+      select f.id,
+             f.name,
+             f.password_hash,
+             f.created_at,
+             f.updated_at,
+             count(l.id)::int as link_count
+        from folders f
+        left join links l on l.folder_id = f.id
+       group by f.id
+       order by f.created_at desc
+    `) as FolderWithCount[];
 
-  if (error) return NextResponse.json({ error: error.message }, { status: 500 });
-  return NextResponse.json((data as FolderWithCount[]).map(mapFolder));
+    return NextResponse.json(rows.map(mapFolder));
+  } catch (e) {
+    return NextResponse.json({ error: (e as Error).message }, { status: 500 });
+  }
 }
 
 // POST /api/folders — create folder (optionally password protected)
@@ -33,14 +44,17 @@ export async function POST(req: NextRequest) {
   const password = typeof body.password === "string" ? body.password : "";
   if (!name) return NextResponse.json({ error: "Folder name is required" }, { status: 400 });
 
-  const password_hash = password ? await hashPassword(password) : null;
+  const passwordHash = password ? await hashPassword(password) : null;
 
-  const { data, error } = await supabase
-    .from("folders")
-    .insert({ name, password_hash })
-    .select("id, name, password_hash, created_at, updated_at")
-    .single();
+  try {
+    const rows = (await sql`
+      insert into folders (name, password_hash)
+      values (${name}, ${passwordHash})
+      returning id, name, password_hash, created_at, updated_at
+    `) as FolderRow[];
 
-  if (error) return NextResponse.json({ error: error.message }, { status: 500 });
-  return NextResponse.json(mapFolder({ ...(data as FolderRow), links: [] }), { status: 201 });
+    return NextResponse.json(mapFolder({ ...rows[0], link_count: 0 }), { status: 201 });
+  } catch (e) {
+    return NextResponse.json({ error: (e as Error).message }, { status: 500 });
+  }
 }

@@ -39,3 +39,7 @@ yarn-error.log*
 # typescript
 *.tsbuildinfo
 next-env.d.ts
+backups/
+
+# ...but the example file documents which env vars are needed — keep it tracked.
+!.env.local.example
